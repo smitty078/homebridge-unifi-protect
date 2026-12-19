@@ -256,6 +256,7 @@ Promise<{ error: Error | undefined; response: PrepareStreamResponse | undefined 
 interface LiveViewOptions extends LiveViewKind {
 
   audio?: boolean;
+  audioCodecs?: string[];
   audioFilters?: string[];
   bufferDescription?: LivestreamDescription;
   client?: HomeKitClient;
@@ -324,7 +325,7 @@ async function buildLiveView(options: LiveViewOptions): Promise<BuiltLiveView> {
     const audioFilters = options.audioFilters ?? [];
 
     host.getAudioFilters = (): string[] => audioFilters;
-    host.ufp = { ...host.ufp, featureFlags: { ...host.ufp.featureFlags, hasMic: true } };
+    host.ufp = { ...host.ufp, featureFlags: { ...host.ufp.featureFlags, audioCodecs: options.audioCodecs ?? [ "aac", "opus" ], hasMic: true } };
   }
 
   if(options.twoWay) {
@@ -671,6 +672,23 @@ describe("a live view's start - the command, the process's init and HomeKit's an
         // eslint-disable-next-line no-await-in-loop -- As above.
         await endLiveView(rig);
       }
+    });
+  }
+
+  for(const audioCodecs of [ ["aac"], [] ]) {
+
+    test("a direct-RTSP view advertising " + (audioCodecs.length ? audioCodecs.join(", ") : "no audio codecs") + " maps the first audio track", async () => {
+
+      const rig = await arrangeLiveView({ audio: true, audioCodecs, input: "rtsp", transcode: false });
+
+      await startLiveView(rig);
+
+      const args = liveViewCall(rig).init.args;
+
+      assert.ok(args?.includes("0:a:0?"), "the first audio track is mapped");
+      assert.equal(args?.includes("0:a:1?"), false, "the second audio track is not mapped");
+
+      await endLiveView(rig);
     });
   }
 

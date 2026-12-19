@@ -850,7 +850,7 @@ export class ProtectStreamingDelegate implements CameraStreamingDelegate, Stream
     //
     // -map 0:v:0                       Selects the first available video track from the stream.
     // -map 0:a:0?                      Selects the first available audio track from the stream, if it exists. On the RTSP path we select the second audio track instead,
-    //                                  to take advantage of the higher fidelity potentially available to us there. The livestream API only provides an AAC track.
+    //                                  when the camera advertises Opus support. AAC-only cameras and livestream API inputs use the first audio track.
     ffmpegArgs.push(
 
       "-map", "0:v:0"
@@ -858,9 +858,12 @@ export class ProtectStreamingDelegate implements CameraStreamingDelegate, Stream
 
     if(sessionInfo.hasAudioSupport) {
 
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Older controller records can omit audioCodecs.
+      const supportsOpus = this.protectCamera.ufp.featureFlags.audioCodecs?.includes("opus");
+
       ffmpegArgs.push(
 
-        "-map", useTsb ? "0:a:0?" : "0:a:1?"
+        "-map", useTsb || !supportsOpus ? "0:a:0?" : "0:a:1?"
       );
     }
 
